@@ -1,4 +1,5 @@
 import {
+  getGamificationState,
   listConversations,
   listFlashcardDecks,
   listOralExams,
@@ -6,18 +7,20 @@ import {
   listStudyPlans,
   saveConversation,
   saveFlashcardDeck,
+  saveGamificationState,
   saveOralExam,
   savePracticeResult,
   saveStudyPlan,
   type Conversation,
   type FlashcardDeck,
+  type GamificationState,
   type OralExamSession,
   type PracticeResult,
   type StudyPlan,
 } from './storage';
 
 export const BACKUP_APP = 'cope-ai';
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 export interface BackupData {
   app: typeof BACKUP_APP;
@@ -28,16 +31,18 @@ export interface BackupData {
   decks: FlashcardDeck[];
   plans: StudyPlan[];
   oralExams: OralExamSession[];
+  gamification?: GamificationState;
 }
 
 export async function buildBackup(): Promise<BackupData> {
-  const [conversations, practices, decks, plans, oralExams] =
+  const [conversations, practices, decks, plans, oralExams, gamification] =
     await Promise.all([
       listConversations(),
       listPracticeResults(),
       listFlashcardDecks(),
       listStudyPlans(),
       listOralExams(),
+      getGamificationState(),
     ]);
   return {
     app: BACKUP_APP,
@@ -48,6 +53,7 @@ export async function buildBackup(): Promise<BackupData> {
     decks,
     plans,
     oralExams,
+    gamification,
   };
 }
 
@@ -61,6 +67,7 @@ export interface RestoreResult {
   decks: number;
   plans: number;
   oralExams: number;
+  gamification?: number;
   skipped: number;
 }
 
@@ -175,6 +182,25 @@ function isOralExam(value: unknown): value is OralExamSession {
   );
 }
 
+function isGamificationState(value: unknown): value is GamificationState {
+  if (
+    !isRecord(value) ||
+    value.id !== 'default' ||
+    typeof value.duelStars !== 'number' ||
+    !Number.isFinite(value.duelStars) ||
+    typeof value.streakFreezes !== 'number' ||
+    !Number.isFinite(value.streakFreezes) ||
+    !Array.isArray(value.frozenDates) ||
+    !value.frozenDates.every((item) => typeof item === 'string') ||
+    !isRecord(value.completedMicroLessons) ||
+    typeof value.soundEnabled !== 'boolean' ||
+    typeof value.updatedAt !== 'number'
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
@@ -211,7 +237,7 @@ export async function restoreBackup(raw: string): Promise<RestoreResult> {
   if (
     !isRecord(parsed) ||
     parsed.app !== BACKUP_APP ||
-    parsed.version !== BACKUP_VERSION
+    (parsed.version !== 1 && parsed.version !== BACKUP_VERSION)
   ) {
     throw new Error('El archivo no es un respaldo válido de Cope AI.');
   }
@@ -242,25 +268,43 @@ export async function restoreBackup(raw: string): Promise<RestoreResult> {
     saveOralExam,
   );
 
+  let gamificationRestored = 0;
+  let gamificationSkipped = 0;
+  if (parsed.gamification !== undefined) {
+    if (isGamificationState(parsed.gamification)) {
+      try {
+        await saveGamificationState(parsed.gamification);
+        gamificationRestored = 1;
+      } catch {
+        gamificationSkipped = 1;
+      }
+    } else {
+      gamificationSkipped = 1;
+    }
+  }
+
   const result: RestoreResult = {
     conversations: conversations.restored,
     practices: practices.restored,
     decks: decks.restored,
     plans: plans.restored,
     oralExams: oralExams.restored,
+    ...(gamificationRestored > 0 ? { gamification: gamificationRestored } : {}),
     skipped:
       conversations.skipped +
       practices.skipped +
       decks.skipped +
       plans.skipped +
-      oralExams.skipped,
+      oralExams.skipped +
+      gamificationSkipped,
   };
   const restored =
     result.conversations +
     result.practices +
     result.decks +
     result.plans +
-    result.oralExams;
+    result.oralExams +
+    gamificationRestored;
   if (restored === 0 && result.skipped > 0) {
     throw new Error('El respaldo no tiene datos válidos.');
   }

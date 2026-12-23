@@ -32,13 +32,14 @@ describe('IndexedDB v1 → v3', () => {
     expect(raw.tutor.style).toBe('guided');
 
     const transaction = migrated.transaction(
-      ['practiceResults', 'flashcardDecks', 'studyPlans', 'oralExams'],
+      ['practiceResults', 'flashcardDecks', 'studyPlans', 'oralExams', 'gamification'],
       'readonly',
     );
     expect(await transaction.objectStore('practiceResults').count()).toBe(0);
     expect(await transaction.objectStore('flashcardDecks').count()).toBe(0);
     expect(await transaction.objectStore('studyPlans').count()).toBe(0);
     expect(await transaction.objectStore('oralExams').count()).toBe(0);
+    expect(await transaction.objectStore('gamification').count()).toBe(0);
     migrated.close();
   });
 });

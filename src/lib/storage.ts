@@ -125,6 +125,23 @@ export interface OralExamSession {
   updatedAt: number;
 }
 
+export interface MicroLessonProgress {
+  completedAt: number;
+  bestScore: number;
+  attempts: number;
+}
+
+export interface GamificationState {
+  id: 'default';
+  duelStars: number;
+  streakFreezes: number;
+  frozenDates: string[];
+  lastFreezeEarnedAt?: number;
+  completedMicroLessons: Record<string, MicroLessonProgress>;
+  soundEnabled: boolean;
+  updatedAt: number;
+}
+
 interface CopeDatabase extends DBSchema {
   conversations: {
     key: string;
@@ -151,10 +168,14 @@ interface CopeDatabase extends DBSchema {
     value: OralExamSession;
     indexes: { 'by-updated': number };
   };
+  gamification: {
+    key: string;
+    value: GamificationState;
+  };
 }
 
 const DB_NAME = 'cope-ai';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 let databasePromise: Promise<IDBPDatabase<CopeDatabase>> | null = null;
 let persistenceRequested = false;
@@ -224,6 +245,12 @@ function database() {
             keyPath: 'id',
           });
           store.createIndex('by-updated', 'updatedAt');
+        }
+
+        if (!db.objectStoreNames.contains('gamification')) {
+          db.createObjectStore('gamification', {
+            keyPath: 'id',
+          });
         }
 
         if (
@@ -347,6 +374,7 @@ export async function clearAllData(): Promise<void> {
       'flashcardDecks',
       'studyPlans',
       'oralExams',
+      'gamification',
     ],
     'readwrite',
   );
@@ -355,6 +383,7 @@ export async function clearAllData(): Promise<void> {
   await transaction.objectStore('flashcardDecks').clear();
   await transaction.objectStore('studyPlans').clear();
   await transaction.objectStore('oralExams').clear();
+  await transaction.objectStore('gamification').clear();
   await transaction.done;
 }
 
@@ -455,4 +484,75 @@ export async function deleteOralExam(id: string): Promise<void> {
   const transaction = db.transaction('oralExams', 'readwrite');
   await transaction.store.delete(id);
   await transaction.done;
+}
+
+const LEGACY_DUEL_STARS_KEY = 'cope-duel-stars-v1';
+
+export function defaultGamificationState(now = Date.now()): GamificationState {
+  return {
+    id: 'default',
+    duelStars: 0,
+    streakFreezes: 1,
+    frozenDates: [],
+    completedMicroLessons: {},
+    soundEnabled: false,
+    updatedAt: now,
+  };
+}
+
+function readLegacyLocalDuelStars(): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = Number(window.localStorage.getItem(LEGACY_DUEL_STARS_KEY));
+    return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function getGamificationState(): Promise<GamificationState> {
+  const db = await database();
+  const existing = await db.get('gamification', 'default');
+  if (existing) {
+    return {
+      ...defaultGamificationState(existing.updatedAt),
+      ...existing,
+      id: 'default',
+      frozenDates: Array.isArray(existing.frozenDates)
+        ? existing.frozenDates
+        : [],
+      completedMicroLessons:
+        existing.completedMicroLessons &&
+        typeof existing.completedMicroLessons === 'object'
+          ? existing.completedMicroLessons
+          : {},
+    };
+  }
+
+  const legacyStars = readLegacyLocalDuelStars();
+  const initial = {
+    ...defaultGamificationState(),
+    duelStars: legacyStars,
+  };
+  if (legacyStars > 0) {
+    const transaction = db.transaction('gamification', 'readwrite');
+    await transaction.store.put(initial);
+    await transaction.done;
+  }
+  return initial;
+}
+
+export async function saveGamificationState(
+  state: GamificationState,
+): Promise<void> {
+  const db = await database();
+  const transaction = db.transaction('gamification', 'readwrite');
+  await transaction.store.put({
+    ...defaultGamificationState(state.updatedAt),
+    ...state,
+    id: 'default',
+    updatedAt: state.updatedAt || Date.now(),
+  });
+  await transaction.done;
+  void requestStoragePersistence();
 }

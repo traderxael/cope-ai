@@ -117,6 +117,31 @@ describe('restoreBackup', () => {
     expect(await listPracticeResults()).toHaveLength(1);
   });
 
+  it('restaura respaldos v2 incluyendo el estado de gamificación', async () => {
+    const raw = JSON.stringify({
+      app: 'cope-ai',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      conversations: [],
+      practices: [],
+      decks: [],
+      plans: [],
+      oralExams: [],
+      gamification: {
+        id: 'default',
+        duelStars: 9,
+        streakFreezes: 2,
+        frozenDates: ['2026-12-20'],
+        completedMicroLessons: {},
+        soundEnabled: true,
+        updatedAt: 123,
+      },
+    });
+    const result = await restoreBackup(raw);
+    expect(result.gamification).toBe(1);
+    expect(result.skipped).toBe(0);
+  });
+
   it('rechaza archivos que no son un respaldo de Cope', async () => {
     await expect(restoreBackup('{"app":"otra"}')).rejects.toThrow(
       /no es un respaldo válido/,
