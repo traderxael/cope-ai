@@ -25,4 +25,30 @@ describe('ModelViewer', () => {
     expect(viewer!.getAttribute('shadow-intensity')).toBe('0.4');
     expect(screen.getByText(/Arrastrá para girar/)).toBeTruthy();
   });
+
+  it('renderiza hotspots 3D y lista accesible sincronizada', () => {
+    const onSelect = vi.fn();
+    const { container } = render(
+      <ModelViewer
+        src="/models/fisica.glb"
+        preview="/models/preview/fisica.webp"
+        label="Modelo 3D del átomo"
+        activeHotspotId="nucleo"
+        onSelectHotspot={onSelect}
+        hotspots={[
+          {
+            id: 'nucleo',
+            label: 'Núcleo',
+            summary: 'Concentra casi toda la masa.',
+            position: '0m 0.1m 0.2m',
+            normal: '0 1 0',
+          },
+        ]}
+      />,
+    );
+    const pin = container.querySelector('button[slot="hotspot-nucleo"]');
+    expect(pin).toBeTruthy();
+    expect(pin!.getAttribute('data-position')).toBe('0m 0.1m 0.2m');
+    expect(screen.getByText(/Concentra casi toda la masa/)).toBeTruthy();
+  });
 });

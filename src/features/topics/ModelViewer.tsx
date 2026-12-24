@@ -1,14 +1,25 @@
 import '@google/model-viewer';
 import { useEffect, useRef, useState } from 'react';
+import type { TopicHotspot } from '../../lib/topics';
 
 interface ModelViewerProps {
   src: string;
   label: string;
   preview: string;
+  hotspots?: TopicHotspot[];
+  activeHotspotId?: string | null;
+  onSelectHotspot?: (hotspot: TopicHotspot) => void;
 }
 
-/** Visor 3D interactivo con vista previa de respaldo si WebGL falla. */
-export function ModelViewer({ src, label, preview }: ModelViewerProps) {
+/** Visor 3D interactivo con hotspots y vista previa de respaldo si WebGL falla. */
+export function ModelViewer({
+  src,
+  label,
+  preview,
+  hotspots = [],
+  activeHotspotId = null,
+  onSelectHotspot,
+}: ModelViewerProps) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -37,12 +48,33 @@ export function ModelViewer({ src, label, preview }: ModelViewerProps) {
     el.style.display = failed ? 'none' : 'block';
     el.style.borderRadius = '14px';
     el.style.background = 'transparent';
+
+    hotspots.forEach((spot, index) => {
+      const pin = document.createElement('button');
+      pin.type = 'button';
+      pin.className =
+        spot.id === activeHotspotId
+          ? 'topicHotspotPin isActive'
+          : 'topicHotspotPin';
+      pin.setAttribute('slot', `hotspot-${spot.id}`);
+      pin.setAttribute('data-position', spot.position);
+      pin.setAttribute('data-normal', spot.normal);
+      pin.setAttribute('aria-label', `Punto ${index + 1}: ${spot.label}`);
+      pin.setAttribute('aria-pressed', String(spot.id === activeHotspotId));
+      pin.textContent = String(index + 1);
+      pin.addEventListener('click', () => onSelectHotspot?.(spot));
+      el.appendChild(pin);
+    });
+
     el.addEventListener('error', () => setFailed(true));
     container.appendChild(el);
     return () => {
       container.innerHTML = '';
     };
-  }, [src, label, failed]);
+  }, [src, label, failed, hotspots, activeHotspotId, onSelectHotspot]);
+
+  const activeSpot =
+    hotspots.find((spot) => spot.id === activeHotspotId) ?? null;
 
   return (
     <div className="topicModel">
@@ -53,6 +85,34 @@ export function ModelViewer({ src, label, preview }: ModelViewerProps) {
         ) : null}
       </div>
       <p className="topicModelHint">Arrastrá para girar · rueda para acercar</p>
+
+      {hotspots.length > 0 ? (
+        <div className="topicHotspots" role="group" aria-label="Puntos clave del modelo">
+          <div className="topicHotspotList">
+            {hotspots.map((spot, index) => (
+              <button
+                key={spot.id}
+                type="button"
+                className={
+                  spot.id === activeHotspotId
+                    ? 'topicHotspotChip isActive'
+                    : 'topicHotspotChip'
+                }
+                aria-pressed={spot.id === activeHotspotId}
+                onClick={() => onSelectHotspot?.(spot)}
+              >
+                <span aria-hidden="true">{index + 1}</span>
+                {spot.label}
+              </button>
+            ))}
+          </div>
+          {activeSpot ? (
+            <p className="topicHotspotSummary" role="status">
+              <strong>{activeSpot.label}:</strong> {activeSpot.summary}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
