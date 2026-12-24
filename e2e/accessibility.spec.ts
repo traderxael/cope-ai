@@ -35,7 +35,7 @@ test.describe('accesibilidad', () => {
       expect(serious, JSON.stringify(serious, null, 2)).toEqual([]);
     };
 
-    await panel.getByRole('button', { name: 'Flashcards' }).click();
+    await panel.getByRole('button', { name: 'Flashcards', exact: true }).click();
     await expect(dialog.getByRole('heading', { name: 'Flashcards' })).toBeVisible();
     await checkDialog();
     await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();

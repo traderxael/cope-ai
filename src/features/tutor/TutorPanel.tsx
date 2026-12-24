@@ -17,6 +17,7 @@ import {
   CURRICULUM_OFFICIAL_SOURCES,
 } from '../../../shared/curriculum';
 import { Icon, type IconName } from '../../components/Icon';
+import { DailyMissionCard } from '../../components/DailyMissionCard';
 import type { PracticeSettings } from '../study/practice';
 import {
   EXAM_FORMATS,
@@ -61,6 +62,9 @@ interface TutorPanelProps {
   onOpenOralExam: () => void;
   onOpenPodcast: () => void;
   onOpenProgress: () => void;
+  onOpenTopics?: () => void;
+  onOpenDuel?: () => void;
+  missionRefreshKey?: number;
 }
 
 export function TutorPanel({
@@ -76,6 +80,9 @@ export function TutorPanel({
   onOpenOralExam,
   onOpenPodcast,
   onOpenProgress,
+  onOpenTopics,
+  onOpenDuel,
+  missionRefreshKey,
 }: TutorPanelProps) {
   const titleId = useId();
   const levelId = useId();
@@ -109,6 +116,15 @@ export function TutorPanel({
 
   return (
     <section className="tutorPanel" aria-labelledby={titleId}>
+      {onOpenTopics && onOpenDuel ? (
+        <DailyMissionCard
+          onOpenTopics={onOpenTopics}
+          onOpenFlashcards={onOpenFlashcards}
+          onOpenDuel={onOpenDuel}
+          refreshKey={missionRefreshKey}
+        />
+      ) : null}
+
       <div className="tutorPanelIntro">
         <p className="eyebrow">Estudio</p>
         <h2 id={titleId}>¿Cómo querés aprender?</h2>

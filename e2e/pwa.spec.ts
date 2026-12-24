@@ -84,7 +84,7 @@ test.describe('PWA', () => {
       page.locator('.tutorAside').getByRole('button', { name: 'Practicar' }),
     ).toBeDisabled();
     await expect(
-      page.locator('.tutorAside').getByRole('button', { name: 'Flashcards' }),
+      page.locator('.tutorAside').getByRole('button', { name: 'Flashcards', exact: true }),
     ).toBeEnabled();
 
     await context.setOffline(false);
