@@ -1403,6 +1403,209 @@ model-viewer::part(default-progress-bar) {
   color: var(--accent);
 }
 
+/* Micro-lessons and 3D hotspots ------------------------------------------ */
+
+.topicDetailTopBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.topicStepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.topicStepBtn {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.topicStepBtn.isActive {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.topicHotspotPin {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: rgba(15, 23, 42, 0.85);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.topicHotspotPin.isActive {
+  background: var(--accent);
+}
+
+.topicHotspots {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.topicHotspotList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.topicHotspotChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.topicHotspotChip span {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--line);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.topicHotspotChip.isActive {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.topicHotspotChip.isActive span {
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+}
+
+.topicHotspotSummary {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-raised, var(--surface));
+  border: 1px solid var(--line);
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.topicChallengeCard,
+.topicApplyCard {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised, var(--surface));
+}
+
+.topicChallengeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.topicChallengeHead h3,
+.topicApplyCard h3 {
+  margin: 0;
+}
+
+.topicChallengeTag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.topicChallengeLoading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.topicChallengePrompt {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.topicChallengeOptions {
+  display: grid;
+  gap: 8px;
+}
+
+.topicChallengeOption {
+  min-height: 44px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.topicChallengeOption.isCorrect {
+  border-color: var(--ok, #16a34a);
+}
+
+.topicChallengeOption.isWrong {
+  border-color: var(--danger, #dc2626);
+}
+
+.topicChallengeFeedback,
+.topicApplyPrompt {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.topicChallengeHintRow {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.topicStepActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 /* Reduced motion --------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {

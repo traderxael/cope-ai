@@ -42,4 +42,27 @@ describe('TopicsDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Volver' }));
     expect(screen.getByRole('button', { name: 'Física' })).toBeTruthy();
   });
+
+  it('recorre Explorar → Comprobar (fallback local) → Aplicar', async () => {
+    const user = userEvent.setup();
+    const onAskTutor = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline'));
+
+    render(<TopicsDialog open onClose={vi.fn()} onAskTutor={onAskTutor} />);
+    await user.click(screen.getByRole('button', { name: 'Física' }));
+    await user.click(screen.getByRole('button', { name: 'Ir a comprobar' }));
+
+    expect(await screen.findByText('Reto rápido local')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Ver pista' }));
+    expect(screen.getByText(/proporcionales/)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Se duplica' }));
+    expect(screen.getByText(/¡Correcto!/)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Continuar a aplicar' }));
+    expect(await screen.findByRole('heading', { name: '¡Micro-lección completada!' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Profundizar con Cope' }));
+    expect(onAskTutor).toHaveBeenCalledTimes(1);
+  });
 });
