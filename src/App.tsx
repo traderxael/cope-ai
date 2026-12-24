@@ -726,6 +726,8 @@ export default function App() {
                   onOpenOralExam={openOralExam}
                   onOpenPodcast={openPodcast}
                   onOpenProgress={openProgress}
+                  onOpenTopics={() => setTopicsOpen(true)}
+                  onOpenDuel={() => setDuelOpen(true)}
                 />
               </aside>
             ) : null}
@@ -778,6 +780,14 @@ export default function App() {
             onOpenOralExam={openOralExam}
             onOpenPodcast={openPodcast}
             onOpenProgress={openProgress}
+            onOpenTopics={() => {
+              setTutorOpen(false);
+              setTopicsOpen(true);
+            }}
+            onOpenDuel={() => {
+              setTutorOpen(false);
+              setDuelOpen(true);
+            }}
           />
         </Dialog>
 
