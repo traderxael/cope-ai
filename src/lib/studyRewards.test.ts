@@ -26,6 +26,21 @@ describe('estrellas', () => {
     ).toBe(3 * 2 + 10 / 2 + 12 + 1 * 10);
   });
 
+  it('suma estrellas por aciertos de cualquier materia cuando recibe totalCorrect', () => {
+    expect(
+      starsFromActivity({
+        practiceAttempts: 2,
+        physicsCorrect: 0,
+        mathCorrect: 0,
+        totalCorrect: 10,
+        flashcardReviews: 4,
+        focusSessions: 0,
+        oralSessions: 0,
+        conversations: 0,
+      }),
+    ).toBe(2 * 2 + 5 + 4);
+  });
+
   it('devuelve cero sin actividad', () => {
     expect(
       starsFromActivity({

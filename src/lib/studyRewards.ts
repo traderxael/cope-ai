@@ -5,6 +5,7 @@
 
 import { dateOnlyFromEpochLocal } from '../../shared/date';
 import type { LearningActivity } from './learningBadges';
+import { getGamificationState, saveGamificationState } from './storage';
 
 /** Perspectiva mínima de un mazo para contar repasos de hoy. */
 export interface ReviewedDeck {
@@ -29,9 +30,12 @@ export function countTodayFlashcardReviews(
   );
 }
 
-/** Estrellas ganadas según la actividad de estudio acumulada. */
+/** Estrellas ganadas según la actividad de estudio acumulada en todas las materias. */
 export function starsFromActivity(activity: LearningActivity): number {
-  const correct = activity.physicsCorrect + activity.mathCorrect;
+  const correct =
+    typeof activity.totalCorrect === 'number' && Number.isFinite(activity.totalCorrect)
+      ? Math.max(0, activity.totalCorrect)
+      : activity.physicsCorrect + activity.mathCorrect;
   return (
     activity.practiceAttempts * 2 +
     Math.floor(correct / 2) +
@@ -42,7 +46,7 @@ export function starsFromActivity(activity: LearningActivity): number {
 
 const DUEL_STARS_KEY = 'cope-duel-stars-v1';
 
-/** Estrellas ganadas en duelos, persistidas en el dispositivo. */
+/** Estrellas ganadas en duelos, leídas del caché local legacy. */
 export function readDuelStars(): number {
   if (typeof window === 'undefined') return 0;
   try {
@@ -53,7 +57,7 @@ export function readDuelStars(): number {
   }
 }
 
-/** Suma estrellas de un duelo al acumulado local. */
+/** Suma estrellas de un duelo al caché local legacy. */
 export function addDuelStars(stars: number): void {
   if (!Number.isFinite(stars) || stars <= 0 || typeof window === 'undefined') return;
   try {
@@ -63,6 +67,37 @@ export function addDuelStars(stars: number): void {
     );
   } catch {
     // La app sigue funcionando sin storage.
+  }
+}
+
+/** Lee estrellas de duelo desde IndexedDB (migrando automáticamente el valor legacy). */
+export async function loadDuelStars(): Promise<number> {
+  try {
+    const state = await getGamificationState();
+    return Math.max(0, Math.floor(state.duelStars));
+  } catch {
+    return readDuelStars();
+  }
+}
+
+/** Registra estrellas de un duelo en IndexedDB y actualiza el caché local. */
+export async function recordDuelStars(stars: number): Promise<number> {
+  if (!Number.isFinite(stars) || stars <= 0) {
+    return loadDuelStars();
+  }
+  const add = Math.floor(stars);
+  addDuelStars(add);
+  try {
+    const state = await getGamificationState();
+    const nextStars = Math.max(0, Math.floor(state.duelStars)) + add;
+    await saveGamificationState({
+      ...state,
+      duelStars: nextStars,
+      updatedAt: Date.now(),
+    });
+    return nextStars;
+  } catch {
+    return readDuelStars();
   }
 }
 

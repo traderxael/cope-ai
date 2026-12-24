@@ -45,6 +45,7 @@ import { LearningConceptDialog } from './LearningConceptDialog';
 import {
   countTodayFlashcardReviews,
   dailyChallenges,
+  loadDuelStars,
   readDuelStars,
   starsFromActivity,
 } from '../../lib/studyRewards';
@@ -77,6 +78,7 @@ export function BadgeDialog({ open, onClose }: BadgeDialogProps) {
   const [results, setResults] = useState<PracticeResult[]>([]);
   const [log, setLog] = useState<StudyLog>({});
   const [goal, setGoal] = useState(30);
+  const [duelStars, setDuelStars] = useState(() => readDuelStars());
   const [loading, setLoading] = useState(false);
   const [learningSources, setLearningSources] = useState({
     flashcardReviews: 0,
@@ -94,10 +96,12 @@ export function BadgeDialog({ open, onClose }: BadgeDialogProps) {
       listFlashcardDecks(),
       listOralExams(),
       listConversations(),
+      loadDuelStars(),
     ])
-      .then(([practice, decks, exams, conversations]) => {
+      .then(([practice, decks, exams, conversations, storedDuelStars]) => {
         if (!cancelled) {
           setResults(practice);
+          setDuelStars(storedDuelStars);
           setLearningSources({
             flashcardReviews: countTodayFlashcardReviews(decks),
             oralSessions: exams.length,
@@ -149,7 +153,7 @@ export function BadgeDialog({ open, onClose }: BadgeDialogProps) {
       )
       .reduce((total, result) => total + result.questionCount, 0);
     return {
-      stars: starsFromActivity(activity) + readDuelStars(),
+      stars: starsFromActivity(activity) + duelStars,
       challenges: dailyChallenges({
         minutes: minutes,
         questions: todayQuestions,
@@ -166,7 +170,7 @@ export function BadgeDialog({ open, onClose }: BadgeDialogProps) {
       missions,
       learning,
     };
-  }, [results, log, goal, learningSources]);
+  }, [results, log, goal, learningSources, duelStars]);
 
   const grouped = TIER_ORDER.map((tier) => ({
     tier,

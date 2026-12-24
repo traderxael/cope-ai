@@ -17,6 +17,7 @@ export interface LearningActivity {
   practiceAttempts: number;
   physicsCorrect: number;
   mathCorrect: number;
+  totalCorrect?: number;
   flashcardReviews: number;
   focusSessions: number;
   oralSessions: number;
@@ -70,6 +71,10 @@ export function deriveLearningActivity(
     mathCorrect: practice
       .filter((result) => result.subject === 'math')
       .reduce((total, result) => total + result.score, 0),
+    totalCorrect: practice.reduce(
+      (total, result) => total + (Number.isFinite(result.score) ? Math.max(0, result.score) : 0),
+      0,
+    ),
     flashcardReviews: sources.flashcardReviews ?? 0,
     focusSessions:
       sources.focusSessions ?? Math.floor(minutes / 25),

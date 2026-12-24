@@ -7,7 +7,7 @@ import { requestQuiz } from '../../lib/api';
 import { curriculumCountryForRequest } from '../../lib/curriculum';
 import { loadPersonality } from '../../lib/personality';
 import { scoreDuel, type DuelAnswer, type DuelResult } from '../../lib/duel';
-import { addDuelStars } from '../../lib/studyRewards';
+import { recordDuelStars } from '../../lib/studyRewards';
 
 interface DuelDialogProps {
   open: boolean;
@@ -67,7 +67,7 @@ export function DuelDialog({ open, onClose, tutor, online }: DuelDialogProps) {
   const finish = useCallback(
     (nextAnswers: DuelAnswer[]) => {
       const score = scoreDuel(questions, nextAnswers, OPPONENT_ACCURACY);
-      addDuelStars(score.stars);
+      void recordDuelStars(score.stars);
       setResult(score);
     },
     [questions],

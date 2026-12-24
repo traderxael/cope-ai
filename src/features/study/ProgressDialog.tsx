@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dateOnlyFromEpochLocal } from '../../../shared/date';
 import { SUBJECTS } from '../../../shared/schemas/common';
 import {
   DIFFICULTY_LABELS,
@@ -6,7 +7,26 @@ import {
 } from '../../../shared/types';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
-import { listPracticeResults, type PracticeResult } from '../../lib/storage';
+import {
+  defaultGamificationState,
+  getGamificationState,
+  listFlashcardDecks,
+  listOralExams,
+  listPracticeResults,
+  type FlashcardDeck,
+  type GamificationState,
+  type OralExamSession,
+  type PracticeResult,
+} from '../../lib/storage';
+import { deriveLearningActivity } from '../../lib/learningBadges';
+import {
+  computeStreakWithFreeze,
+  levelFromXp,
+  weeklyChallenges,
+  xpBySubject,
+  xpFromActivity,
+} from '../../lib/gamification';
+import { readStudyLog } from '../../lib/studyLog';
 import {
   achievements,
   findWeakAreas,
@@ -28,6 +48,11 @@ export function ProgressDialog({
   onOpenBadges,
 }: ProgressDialogProps) {
   const [results, setResults] = useState<PracticeResult[]>([]);
+  const [decks, setDecks] = useState<FlashcardDeck[]>([]);
+  const [oralExams, setOralExams] = useState<OralExamSession[]>([]);
+  const [gamification, setGamification] = useState<GamificationState>(() =>
+    defaultGamificationState(),
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,9 +61,19 @@ export function ProgressDialog({
     let cancelled = false;
     setLoading(true);
     setError(null);
-    void listPracticeResults()
-      .then((stored) => {
-        if (!cancelled) setResults(stored);
+    void Promise.all([
+      listPracticeResults(),
+      listFlashcardDecks(),
+      listOralExams(),
+      getGamificationState(),
+    ])
+      .then(([storedResults, storedDecks, storedOrals, storedGamification]) => {
+        if (!cancelled) {
+          setResults(storedResults);
+          setDecks(storedDecks);
+          setOralExams(storedOrals);
+          setGamification(storedGamification);
+        }
       })
       .catch(() => {
         if (!cancelled) setError('No se pudo leer el progreso guardado.');
@@ -56,13 +91,59 @@ export function ProgressDialog({
   const week = weekActivity(results);
   const badges = achievements(summary);
   const preparation = preparationLevel(summary);
+  const studyLog = readStudyLog();
+  const flashcardReviewsTotal = decks.reduce(
+    (sum, deck) =>
+      sum + deck.cards.filter((card) => typeof card.lastReviewedAt === 'number').length,
+    0,
+  );
+  const activity = deriveLearningActivity({
+    practice: results,
+    flashcardReviews: flashcardReviewsTotal,
+    oralSessions: oralExams.length,
+    studyLog,
+  });
+  const microLessons = Object.values(gamification.completedMicroLessons);
+  const totalXp = xpFromActivity(activity, gamification.duelStars, microLessons.length);
+  const levelInfo = levelFromXp(totalXp);
+  const subjectXpMap = new Map(xpBySubject(results).map((entry) => [entry.subject, entry.xp]));
+
+  const studyDates = new Set<string>();
+  for (const result of results) {
+    studyDates.add(dateOnlyFromEpochLocal(result.completedAt));
+  }
+  for (const [date, minutes] of Object.entries(studyLog)) {
+    if (minutes > 0) studyDates.add(date);
+  }
+  const streakInfo = computeStreakWithFreeze(
+    [...studyDates],
+    gamification.frozenDates,
+    gamification.streakFreezes,
+  );
+
+  const weekStartMs = Date.now() - 6 * 86_400_000;
+  const recentResults = results.filter((result) => result.completedAt >= weekStartMs);
+  const weekly = weeklyChallenges({
+    questionsThisWeek: recentResults.reduce((sum, result) => sum + result.questionCount, 0),
+    flashcardsThisWeek: decks.reduce(
+      (sum, deck) =>
+        sum +
+        deck.cards.filter(
+          (card) => typeof card.lastReviewedAt === 'number' && card.lastReviewedAt >= weekStartMs,
+        ).length,
+      0,
+    ),
+    subjectsPracticedThisWeek: new Set(recentResults.map((result) => result.subject)).size,
+    oralSessionsThisWeek: oralExams.filter((exam) => exam.updatedAt >= weekStartMs).length,
+    microLessonsThisWeek: microLessons.filter((item) => item.completedAt >= weekStartMs).length,
+  });
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
       title="Progreso"
-      description="Prácticas guardadas en este dispositivo."
+      description="Prácticas, nivel XP y metas guardadas en este dispositivo."
       className="progressDialog"
     >
       {loading ? (
@@ -104,11 +185,36 @@ export function ProgressDialog({
             <div className="progressMetric">
               <span>Racha</span>
               <strong>
-                {summary.streakDays}
-                <small> día{summary.streakDays === 1 ? '' : 's'}</small>
+                {streakInfo.streakDays}
+                <small> día{streakInfo.streakDays === 1 ? '' : 's'}</small>
               </strong>
             </div>
           </div>
+
+          <section className="progressSection" aria-labelledby="progress-xp">
+            <div className="prepHeader">
+              <h3 id="progress-xp">
+                Nivel {levelInfo.level} · {levelInfo.title}
+              </h3>
+              <strong>{levelInfo.totalXp} XP</strong>
+            </div>
+            <div
+              className="progressBar prepBar"
+              role="progressbar"
+              aria-label="Progreso hacia el siguiente nivel"
+              aria-valuemin={0}
+              aria-valuemax={levelInfo.nextLevelXp}
+              aria-valuenow={levelInfo.currentLevelXp}
+            >
+              <span style={{ width: `${Math.round(levelInfo.progress * 100)}%` }} />
+            </div>
+            <p className="progressPrepHint">
+              {levelInfo.currentLevelXp}/{levelInfo.nextLevelXp} XP para nivel{' '}
+              {levelInfo.level + 1} · Protectores de racha:{' '}
+              <strong>{streakInfo.remainingFreezes}</strong>
+              {streakInfo.protectedYesterday ? ' (racha protegida ayer)' : ''}
+            </p>
+          </section>
 
           <section
             className="progressSection"
@@ -132,6 +238,43 @@ export function ProgressDialog({
               Objetivo {PREPARATION_TARGET}%. Combina precisión y cantidad de
               práctica.
             </p>
+          </section>
+
+          <section
+            className="progressSection"
+            aria-labelledby="progress-weekly-challenges"
+          >
+            <h3 id="progress-weekly-challenges">Desafíos semanales</h3>
+            <div className="progressSubjects">
+              {weekly.map((challenge) => {
+                const percent = Math.min(
+                  100,
+                  Math.round((challenge.current / Math.max(1, challenge.target)) * 100),
+                );
+                return (
+                  <div className="progressSubject" key={challenge.id}>
+                    <div className="progressSubjectTop">
+                      <span>{challenge.label}</span>
+                      <span>
+                        {challenge.completed
+                          ? `Completado (+${challenge.xpReward} XP)`
+                          : `${challenge.current}/${challenge.target} · +${challenge.xpReward} XP`}
+                      </span>
+                    </div>
+                    <div
+                      className="progressBar"
+                      role="progressbar"
+                      aria-label={challenge.label}
+                      aria-valuemin={0}
+                      aria-valuemax={challenge.target}
+                      aria-valuenow={Math.min(challenge.current, challenge.target)}
+                    >
+                      <span style={{ width: `${percent}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
           <section
@@ -228,6 +371,7 @@ export function ProgressDialog({
             <div className="progressSubjects">
               {SUBJECTS.map((subject) => {
                 const item = summary.bySubject[subject];
+                const subjectXp = subjectXpMap.get(subject) ?? 0;
                 return (
                   <div className="progressSubject" key={subject}>
                     <div className="progressSubjectTop">
@@ -235,7 +379,7 @@ export function ProgressDialog({
                       <span>
                         {item.attempts === 0
                           ? 'Sin prácticas'
-                          : `${Math.round(item.accuracy * 100)}% · ${item.correct}/${item.questions}`}
+                          : `${Math.round(item.accuracy * 100)}% · ${item.correct}/${item.questions} · ${subjectXp} XP`}
                       </span>
                     </div>
                     <div

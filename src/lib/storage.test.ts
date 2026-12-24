@@ -203,7 +203,7 @@ describe('helpers', () => {
   });
 
   it('convierte un mensaje pendiente en error reintentable al recargar', async () => {
-    const raw = await openDB('cope-ai', 3);
+    const raw = await openDB('cope-ai', 4);
     await raw.put('conversations', {
       ...makeConversation(),
       id: 'interrumpida',
@@ -228,7 +228,7 @@ describe('helpers', () => {
   });
 
   it('normaliza el estilo del tutor al leer datos antiguos', async () => {
-    const raw = await openDB('cope-ai', 3);
+    const raw = await openDB('cope-ai', 4);
     const legacy = makeConversation();
     await raw.put('conversations', {
       ...legacy,
