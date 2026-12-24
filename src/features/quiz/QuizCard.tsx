@@ -14,7 +14,13 @@ import {
   type PracticeSession,
   type PracticeSettings,
 } from '../study/practice';
-import { newId, type PracticeResult } from '../../lib/storage';
+import {
+  getGamificationState,
+  newId,
+  saveGamificationState,
+  type PracticeResult,
+} from '../../lib/storage';
+import { playSoundEffect } from '../../lib/soundEffects';
 import { Icon } from '../../components/Icon';
 
 interface QuizCardProps {
@@ -67,6 +73,8 @@ export function QuizCard({
   const [expired, setExpired] = useState(false);
   const [remaining, setRemaining] = useState(timeLimitSeconds);
   const [timerNotice, setTimerNotice] = useState('');
+  const [combo, setCombo] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(false);
 
   const answeredCount = answers.filter((answer) => answer !== null).length;
   const allAnswered = answeredCount === quiz.questions.length;
@@ -79,6 +87,32 @@ export function QuizCard({
   useEffect(() => {
     cardRef.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' });
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getGamificationState()
+      .then((state) => {
+        if (!cancelled) setSoundEnabled(Boolean(state.soundEnabled));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    void getGamificationState()
+      .then((state) =>
+        saveGamificationState({
+          ...state,
+          soundEnabled: next,
+          updatedAt: Date.now(),
+        }),
+      )
+      .catch(() => {});
+  };
 
   const saveResult = useCallback(
     (result: PracticeResult) => {
@@ -124,6 +158,7 @@ export function QuizCard({
       };
       setCompleted(true);
       setExpired(isExpired);
+      playSoundEffect('complete', soundEnabled);
       saveResult(result);
     },
     [
@@ -132,6 +167,7 @@ export function QuizCard({
       saveResult,
       session,
       settings,
+      soundEnabled,
       timeLimitSeconds,
     ],
   );
@@ -168,12 +204,20 @@ export function QuizCard({
 
   const answer = (questionIndex: number, optionIndex: number) => {
     if (completed) return;
+    const question = quiz.questions[questionIndex];
+    const isCorrect = question !== undefined && optionIndex === question.correctIndex;
     setAnswers((previous) => {
       if (previous[questionIndex] !== null) return previous;
       const next = [...previous];
       next[questionIndex] = optionIndex;
       return next;
     });
+    const nextCombo = isCorrect ? combo + 1 : 0;
+    setCombo(nextCombo);
+    playSoundEffect(
+      isCorrect ? (nextCombo >= 2 ? 'combo' : 'correct') : 'wrong',
+      soundEnabled,
+    );
     window.setTimeout(() => {
       feedbackRefs.current[questionIndex]?.focus();
     }, 30);
@@ -192,6 +236,21 @@ export function QuizCard({
           </p>
         </div>
         <div className="quizHeaderActions">
+          {combo >= 2 ? (
+            <span className="comboPill" aria-live="polite">
+              Racha ×{combo}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="soundToggleBtn"
+            onClick={toggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? 'Silenciar efectos' : 'Activar efectos de sonido'}
+          >
+            <Icon name="volume" size={14} />
+            {soundEnabled ? 'Sonido' : 'Silencio'}
+          </button>
           {settings.timed ? (
             <span
               className={
