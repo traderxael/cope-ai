@@ -133,7 +133,7 @@ test.describe('suite de estudio', () => {
 
   test('genera flashcards, repasa y conserva el deck', async ({ page }) => {
     const panel = await openTutor(page);
-    await panel.getByRole('button', { name: 'Flashcards' }).click();
+    await panel.getByRole('button', { name: 'Flashcards', exact: true }).click();
 
     let dialog = page.locator('dialog[open]');
     await expect(
@@ -188,7 +188,7 @@ test.describe('suite de estudio', () => {
     await page.getByRole('button', { name: 'Tutor' }).click();
     await page
       .locator('.tutorAside')
-      .getByRole('button', { name: 'Flashcards' })
+      .getByRole('button', { name: 'Flashcards', exact: true })
       .click();
     dialog = page.locator('dialog[open]');
     await expect(dialog.locator('.deckItem')).toHaveCount(1);
