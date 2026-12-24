@@ -7,6 +7,8 @@ import { requestQuiz } from '../../lib/api';
 import { curriculumCountryForRequest } from '../../lib/curriculum';
 import { loadPersonality } from '../../lib/personality';
 import { scoreDuel, type DuelAnswer, type DuelResult } from '../../lib/duel';
+import { playSoundEffect } from '../../lib/soundEffects';
+import { getGamificationState, saveGamificationState } from '../../lib/storage';
 import { recordDuelStars } from '../../lib/studyRewards';
 
 interface DuelDialogProps {
@@ -27,6 +29,9 @@ export function DuelDialog({ open, onClose, tutor, online }: DuelDialogProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<DuelResult | null>(null);
+  const [combo, setCombo] = useState(0);
+  const [bestCombo, setBestCombo] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(false);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -36,8 +41,17 @@ export function DuelDialog({ open, onClose, tutor, online }: DuelDialogProps) {
     setAnswers([]);
     setResult(null);
     setError(null);
+    setCombo(0);
+    setBestCombo(0);
     setRemaining(SECONDS_PER_QUESTION);
     setLoading(true);
+
+    void getGamificationState()
+      .then((state) => {
+        if (!cancelled) setSoundEnabled(Boolean(state.soundEnabled));
+      })
+      .catch(() => {});
+
     void requestQuiz(
       {
         subject: tutor.subject,
@@ -64,16 +78,41 @@ export function DuelDialog({ open, onClose, tutor, online }: DuelDialogProps) {
     };
   }, [open, tutor.subject, tutor.level]);
 
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    void getGamificationState()
+      .then((state) =>
+        saveGamificationState({
+          ...state,
+          soundEnabled: next,
+          updatedAt: Date.now(),
+        }),
+      )
+      .catch(() => {});
+  };
+
   const finish = useCallback(
     (nextAnswers: DuelAnswer[]) => {
       const score = scoreDuel(questions, nextAnswers, OPPONENT_ACCURACY);
       void recordDuelStars(score.stars);
+      playSoundEffect(score.won ? 'complete' : 'wrong', soundEnabled);
       setResult(score);
     },
-    [questions],
+    [questions, soundEnabled],
   );
 
   const answer = (choice: number) => {
+    const current = questions[index];
+    const isCorrect = current !== undefined && choice === current.correctIndex;
+    const nextCombo = isCorrect ? combo + 1 : 0;
+    setCombo(nextCombo);
+    setBestCombo((prev) => Math.max(prev, nextCombo));
+    playSoundEffect(
+      isCorrect ? (nextCombo >= 2 ? 'combo' : 'correct') : 'wrong',
+      soundEnabled,
+    );
+
     const next = [...answers, choice];
     setAnswers(next);
     if (index + 1 >= questions.length) finish(next);
@@ -84,6 +123,8 @@ export function DuelDialog({ open, onClose, tutor, online }: DuelDialogProps) {
   };
 
   const skip = useCallback(() => {
+    setCombo(0);
+    playSoundEffect('wrong', soundEnabled);
     const next = [...answers, null];
     setAnswers(next);
     if (index + 1 >= questions.length) finish(next);
@@ -91,7 +132,7 @@ export function DuelDialog({ open, onClose, tutor, online }: DuelDialogProps) {
       setIndex(index + 1);
       setRemaining(SECONDS_PER_QUESTION);
     }
-  }, [answers, finish, index, questions.length]);
+  }, [answers, finish, index, questions.length, soundEnabled]);
 
   useEffect(() => {
     if (!open || loading || result || error || !questions.length) return undefined;
@@ -122,7 +163,7 @@ export function DuelDialog({ open, onClose, tutor, online }: DuelDialogProps) {
       ) : error ? (
         <p className="messageError">{error}</p>
       ) : result ? (
-        <div className="duelResult">
+        <div className={result.won ? 'duelResult duelCelebrate' : 'duelResult'}>
           <span className="duelResultIcon" aria-hidden="true">
             <Icon name={result.won ? 'sparkles' : 'target'} size={30} />
           </span>
@@ -133,7 +174,33 @@ export function DuelDialog({ open, onClose, tutor, online }: DuelDialogProps) {
           </p>
           <p className="duelStars">
             {result.stars} {result.stars === 1 ? 'estrella ganada' : 'estrellas ganadas'}
+            {bestCombo >= 2 ? ` · Mejor racha ×${bestCombo}` : ''}
           </p>
+          {questions.length > 0 ? (
+            <details className="duelReview">
+              <summary>Revisar explicaciones</summary>
+              <ol className="duelReviewList">
+                {questions.map((item, qIndex) => {
+                  const picked = answers[qIndex];
+                  const ok = picked === item.correctIndex;
+                  return (
+                    <li
+                      key={item.id}
+                      className={ok ? 'duelReviewItem isCorrect' : 'duelReviewItem isWrong'}
+                    >
+                      <strong>{item.prompt}</strong>
+                      <span>
+                        {ok
+                          ? '¡Correcto!'
+                          : `Respuesta correcta: ${item.options[item.correctIndex] ?? ''}`}
+                      </span>
+                      <p>{item.explanation}</p>
+                    </li>
+                  );
+                })}
+              </ol>
+            </details>
+          ) : null}
           <button type="button" className="button" onClick={onClose}>
             Listo
           </button>
@@ -144,9 +211,26 @@ export function DuelDialog({ open, onClose, tutor, online }: DuelDialogProps) {
             <span>
               Pregunta {index + 1} de {questions.length}
             </span>
-            <span className="duelTimer" aria-live="off">
-              {remaining} s
-            </span>
+            <div className="duelHudRight">
+              {combo >= 2 ? (
+                <span className="comboPill" aria-live="polite">
+                  Racha ×{combo}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="soundToggleBtn"
+                onClick={toggleSound}
+                aria-pressed={soundEnabled}
+                aria-label={soundEnabled ? 'Silenciar efectos' : 'Activar efectos de sonido'}
+              >
+                <Icon name="volume" size={14} />
+                {soundEnabled ? 'Sonido' : 'Silencio'}
+              </button>
+              <span className="duelTimer" aria-live="off">
+                {remaining} s
+              </span>
+            </div>
           </div>
           <div
             className="duelTrack"
