@@ -172,9 +172,14 @@ Variables opcionales:
   a partir de ese texto, sin copiar ni redistribuir el examen.
 - **Simulacro:** 10 preguntas con tiempo y formatos orientativos tipo PAES,
   Selectividad, ICFES o admisión. Son preguntas generadas, no oficiales.
-- **Progreso:** nivel de preparación con objetivo 85%, precisión global y por
-  materia, racha de días, actividad de la semana, logros por constancia, puntos
-  a reforzar (materias practicadas bajo 70%) y últimas prácticas.
+- **Progreso:** nivel de preparación con objetivo 85%, **nivel y XP** unificados
+  con las **14 materias**, protectores de racha (*freeze*), **desafíos
+  semanales rotativos** por semana ISO, precisión global y por materia (con XP
+  acumulado), racha de días, actividad de la semana, logros por constancia,
+  puntos a reforzar (materias practicadas bajo 70%) y últimas prácticas.
+- **Misión de hoy:** tarjeta guiada de 3 pasos cortos (5–10 min) arriba del
+  tutor que encadena explorar/reforzar (priorizando áreas bajo 70%), flashcards
+  vencidas y un duelo o práctica rápida, con barra de avance y bonus de XP.
 - **Flashcards:** generación por materia o tema (también desde el último PDF o
   TXT),
   repaso con repetición espaciada y decks persistentes. “Todo al día” no
@@ -215,8 +220,8 @@ Variables opcionales:
   en IndexedDB; el servidor no los guarda. La barra lateral busca en el título,
   la materia, el nivel, el nombre del archivo y el texto de los mensajes, sin
   distinguir acentos ni mayúsculas. Cada conversación se descarga en Markdown
-  desde el historial, y Ajustes ofrece un respaldo JSON con todo el progreso y
-  su restauración.
+  desde el historial, y Ajustes ofrece un respaldo JSON (**v2**, compatible con
+  **v1**) con todo el progreso —incluida gamificación— y su restauración.
 - **Streaming real:** SSE desde el proxy, con botón de detener, respuesta parcial
   conservada y reintento.
 - **Barra de carga con tiempo estimado:** mientras la IA responde, una barra
@@ -235,21 +240,34 @@ Variables opcionales:
   recuperación activa, técnica Feynman, Pomodoro, segunda ley de Newton y teorema
   de Pitágoras). Se desbloquean con actividad real y al tocarlas explican el
   concepto y cómo usarlo en la app; las bloqueadas muestran solo un adelanto.
-- **Estrellas y desafíos:** estrellas acumuladas por práctica, aciertos, repasos
-  y exámenes orales, más tres desafíos diarios con avance real (minutos,
-  preguntas y flashcards).
-- **Duelo:** cinco preguntas cronometradas contra un rival simulado, con
-  resultado y estrellas. Usa la misma API de práctica, sin servicios nuevos.
+- **Temas y micro-lecciones 3D:** 8 temas en Tecnología, Ciencias y Humanidades
+  con flujo interactivo **Explorar → Comprobar → Aplicar**, **hotspots 3D**
+  reales en `<model-viewer>` (con lista accesible de respaldo si WebGL no está
+  disponible), mini-reto híbrido (IA con timeout corto y respaldo local curado),
+  pista progresiva, registro de avance (`+40 XP`) y botón **Profundizar con
+  Cope** para abrir el tutor con una pregunta sugerida.
+- **Estrellas y desafíos:** estrellas acumuladas por práctica, aciertos en
+  **todas las materias**, repasos, exámenes orales y duelos (guardadas en
+  IndexedDB), más tres desafíos diarios y desafíos semanales rotativos con
+  avance real.
+- **Duelo y práctica con feedback:** cinco preguntas cronometradas contra un
+  rival simulado, racha/combo en vivo (`Racha ×N`), **revisión desplegable de
+  explicaciones** al cerrar el duelo, efectos de sonido opcionales sintetizados
+  con **Web Audio API** (apagados por defecto y guardados en IndexedDB) y
+  animaciones sutiles que respetan `prefers-reduced-motion`.
 - **PWA:** instalable, shell offline, fuentes empaquetadas y aviso de actualización.
 - **Temas:** claro, oscuro y sistema. El **oscuro es el tema por defecto**.
 
 ### Datos de estudio
 
-Los resultados de práctica, decks, planes y exámenes orales viven en IndexedDB
-(versión 3) en este dispositivo. No hay cuentas ni sincronización. **Ajustes →
-Borrar todo** elimina conversaciones, prácticas, flashcards, planes y exámenes;
-también podés borrar un deck, un plan o un examen desde su panel. La personalidad
-y la preferencia de voz se guardan aparte para poder restablecerlas sin perder el
+Los resultados de práctica, decks, planes, exámenes orales y el estado de
+gamificación (estrellas de duelo, protectores de racha, micro-lecciones y
+preferencia de sonido) viven en IndexedDB (**versión 4**) en este dispositivo,
+con migración automática de estrellas previas guardadas en `localStorage`. No
+hay cuentas ni sincronización. **Ajustes → Borrar todo** elimina
+conversaciones, prácticas, flashcards, planes, exámenes y gamificación; también
+podés borrar un deck, un plan o un examen desde su panel. La personalidad y la
+preferencia de voz se guardan aparte para poder restablecerlas sin perder el
 historial.
 
 ## Arquitectura
@@ -303,7 +321,9 @@ defecto) más la capa `src/styles/astra.css`, que se importa después de
 `app.css`. Los módulos de la barra de progreso y la gamificación son
 `src/lib/generationProgress.ts`, `src/lib/studyLog.ts`,
 `src/lib/chatStudyTime.ts`, `src/lib/progress.ts`,
-`src/lib/achievements.ts` y `src/features/achievements/`. El arte 3D de las
+`src/lib/achievements.ts`, `src/lib/gamification.ts`,
+`src/lib/dailyMission.ts`, `src/lib/soundEffects.ts`,
+`src/components/DailyMissionCard.tsx` y `src/features/achievements/`. El arte 3D de las
 insignias se genera con `scripts/render-badges.py` (Blender headless) y vive en
 `src/features/achievements/art/`.
 
@@ -395,7 +415,8 @@ original: requiere Android SDK, Gradle, un keystore propio y Play Console.
 - **Unitarias/integración:** parser SSE, selección de motor gratuito/local,
   esquemas de chat/quiz/estudio, personalidad, oral, voz, prompts, rate limit,
   proveedor con upstream falso, reparación de JSON con presupuesto, SRS,
-  progreso, IndexedDB con migración v1→v3, perfil/onboarding, payload y adjuntos.
+  progreso, gamificación, misión diaria, efectos Web Audio, respaldo v1/v2,
+  IndexedDB con migración v1→v4, perfil/onboarding, payload y adjuntos.
 - **Componentes:** onboarding, tutor, personalidad, voz, cámara, markdown
   seguro, quiz, composer y lista de mensajes.
 - **E2E:** Chrome/Chromium real contra el build con fixtures de prueba:
@@ -415,8 +436,8 @@ suite automática porque dependen de tu clave y tu cuenta.
 ## Privacidad
 
 - Las conversaciones, imágenes procesadas, texto extraído de PDF/TXT/subtítulos/PPTX,
-  resultados de práctica, decks, planes y exámenes orales se guardan en
-  IndexedDB en tu navegador.
+  resultados de práctica, decks, planes, exámenes orales y el estado de
+  gamificación se guardan en IndexedDB en tu navegador.
 - La personalidad y la preferencia de voz se guardan en almacenamiento local; el
   código de propietario vive solo en `sessionStorage`.
 - El PDF original no se sube desde el dispositivo: solo viaja el texto extraído.
