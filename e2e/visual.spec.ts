@@ -179,7 +179,10 @@ test.describe('capturas de referencia', () => {
     await panel.getByRole('button', { name: 'Plan de examen' }).click();
     const dialog = page.locator('dialog[open]');
     await dialog.getByRole('button', { name: 'Nuevo plan' }).click();
-    await dialog.getByLabel('Fecha del examen').fill('2026-12-15');
+    const examDate = new Date(Date.now() + 14 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    await dialog.getByLabel('Fecha del examen').fill(examDate);
     await dialog.getByLabel(/Temas/).fill('derivadas, límites');
     await dialog.getByLabel('Días disponibles').fill('3');
     await dialog.getByRole('button', { name: 'Generar plan' }).click();

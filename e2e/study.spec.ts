@@ -205,7 +205,10 @@ test.describe('suite de estudio', () => {
     ).toBeVisible();
     await expect(dialog.locator('.studyEmpty')).toBeVisible();
     await dialog.getByRole('button', { name: 'Nuevo plan' }).click();
-    await dialog.getByLabel('Fecha del examen').fill('2026-12-15');
+    const examDate = new Date(Date.now() + 14 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    await dialog.getByLabel('Fecha del examen').fill(examDate);
     await dialog
       .getByLabel(/Temas/)
       .fill('derivadas, límites');
@@ -220,7 +223,7 @@ test.describe('suite de estudio', () => {
     expect((await planRequest).postDataJSON()).toMatchObject({
       subject: 'math',
       level: 'secundaria',
-      examDate: '2026-12-15',
+      examDate,
       topics: ['derivadas', 'límites'],
       days: 3,
     });

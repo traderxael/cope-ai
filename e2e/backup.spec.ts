@@ -29,7 +29,7 @@ test('descarga un respaldo con el historial local', async ({ page }) => {
   );
   const file = await download.path();
   const backup = JSON.parse(await readFile(file!, 'utf8'));
-  expect(backup).toMatchObject({ app: 'cope-ai', version: 1 });
+  expect(backup).toMatchObject({ app: 'cope-ai', version: 2 });
   expect(backup.exportedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   expect(backup.conversations).toHaveLength(1);
   expect(backup.conversations[0].messages.length).toBeGreaterThanOrEqual(2);
